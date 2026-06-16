@@ -14,6 +14,7 @@ export interface ProductionBatch {
   status: BatchStatus;
   createdAt: string;
   operator: string;
+  flourType?: string;
   flourAmount: number;
   saltAmount: number;
   waterAmount: number;
@@ -22,10 +23,12 @@ export interface ProductionBatch {
   temperature?: number;
   rackCount?: number;
   sticksPerRack?: number;
+  assignedRacks?: number[];
   environment?: 'indoor' | 'outdoor';
   dryingTemp?: number;
   dryingHumidity?: number;
   dryingHours?: number;
+  dryingProgress?: number;
   isHollow?: boolean;
   lengthCm?: number;
   totalPieces?: number;

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '@/store/useAppStore';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -11,6 +12,7 @@ import {
   Clock,
   Layers,
   Hash,
+  ArrowRight,
 } from 'lucide-react';
 
 const lengthPresets = [
@@ -21,19 +23,33 @@ const lengthPresets = [
 ];
 
 export default function Cutting() {
+  const navigate = useNavigate();
   const { batches, updateBatch, updateBatchStatus } = useAppStore();
   const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
   const [lengthCm, setLengthCm] = useState(20);
   const [totalPieces, setTotalPieces] = useState(0);
-  const [cutProgress, setCutProgress] = useState(0);
 
   const cuttingBatches = batches.filter((b) => b.status === 'cutting');
   const selected = batches.find((b) => b.batchNo === selectedBatch);
 
+  useEffect(() => {
+    if (selected) {
+      setLengthCm(selected.lengthCm || 20);
+      setTotalPieces(selected.totalPieces || 0);
+    }
+  }, [selectedBatch, selected]);
+
   const handleSelectBatch = (batchNo: string) => {
     setSelectedBatch(batchNo);
-    setCutProgress(0);
-    setTotalPieces(0);
+  };
+
+  const handleSave = () => {
+    if (selectedBatch) {
+      updateBatch(selectedBatch, {
+        lengthCm,
+        totalPieces,
+      });
+    }
   };
 
   const handleComplete = () => {
@@ -43,7 +59,7 @@ export default function Cutting() {
         totalPieces,
       });
       updateBatchStatus(selectedBatch, 'packaging');
-      setSelectedBatch(null);
+      navigate('/packaging');
     }
   };
 
@@ -53,6 +69,9 @@ export default function Cutting() {
     const sticksPerRack = selected.sticksPerRack || 12;
     return rackCount * sticksPerRack * 2;
   };
+
+  const estimated = estimatePieces();
+  const progressPercent = estimated > 0 ? (totalPieces / estimated) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -146,14 +165,19 @@ export default function Cutting() {
                     </div>
                     <StatusBadge status={batch.status} />
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-stone-500">
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs text-stone-500">
                     <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      {batch.dryingHours}h晾晒
+                      <Layers className="w-3 h-3" />
+                      {batch.rackCount || 6}架
                     </span>
                     <span className="flex items-center gap-1">
                       {batch.isHollow ? '🍜 空心面' : '🥢 实心面'}
                     </span>
+                    {batch.totalPieces && batch.totalPieces > 0 && (
+                      <span className="text-emerald-600 font-medium">
+                        已切 {batch.totalPieces} 根
+                      </span>
+                    )}
                   </div>
                 </button>
               ))}
@@ -161,6 +185,16 @@ export default function Cutting() {
                 <div className="py-12 text-center text-stone-400">
                   <Scissors className="w-10 h-10 mx-auto mb-2 opacity-50" />
                   <p className="text-sm">暂无待切批次</p>
+                  <p className="text-xs mt-1">请先完成晾晒</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-3"
+                    onClick={() => navigate('/drying')}
+                  >
+                    去晾晒
+                    <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
                 </div>
               )}
             </div>
@@ -221,8 +255,8 @@ export default function Cutting() {
                   <div className="grid grid-cols-3 gap-4 text-center">
                     <div>
                       <p className="text-sm text-stone-500 mb-1">预计面条数</p>
-                      <p className="text-3xl font-bold text-stone-800">{estimatePieces()}</p>
-                      <p className="text-xs text-stone-400 mt-1">根</p>
+                      <p className="text-3xl font-bold text-stone-800">{estimated}</p>
+                      <p className="text-xs text-stone-400 mt-1">根 (上架数据)</p>
                     </div>
                     <div>
                       <p className="text-sm text-stone-500 mb-1">切段长度</p>
@@ -240,13 +274,13 @@ export default function Cutting() {
                     <div className="flex justify-between text-sm mb-2">
                       <span className="text-stone-500">切面进度</span>
                       <span className="font-medium text-emerald-600">
-                        {((totalPieces / estimatePieces()) * 100).toFixed(0)}%
+                        {progressPercent.toFixed(0)}%
                       </span>
                     </div>
                     <div className="h-3 bg-white/60 rounded-full overflow-hidden">
                       <div
                         className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full transition-all duration-500"
-                        style={{ width: `${(totalPieces / estimatePieces()) * 100}%` }}
+                        style={{ width: `${Math.min(progressPercent, 100)}%` }}
                       />
                     </div>
                   </div>
@@ -268,22 +302,28 @@ export default function Cutting() {
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() => setTotalPieces(Math.min(estimatePieces(), totalPieces + 10))}
+                      variant="outline"
+                      onClick={() => setTotalPieces(Math.max(0, totalPieces - 1))}
+                    >
+                      -1
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => setTotalPieces(totalPieces + 1)}
+                    >
+                      +1
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => setTotalPieces(totalPieces + 10)}
                     >
                       +10
                     </Button>
                     <Button
                       size="sm"
-                      onClick={() => setTotalPieces(Math.min(estimatePieces(), totalPieces + 50))}
+                      onClick={() => setTotalPieces(totalPieces + 50)}
                     >
                       +50
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => setTotalPieces(estimatePieces())}
-                    >
-                      全部完成
                     </Button>
                   </div>
                 </div>
@@ -293,31 +333,34 @@ export default function Cutting() {
                   <ul className="space-y-2 text-sm text-stone-600">
                     <li className="flex items-start gap-2">
                       <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">1</span>
-                      将晾晒好的面条从面架上取下，平铺在案板上
+                      将晾晒好的挂面从面架上取下，整理整齐
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">2</span>
-                      调整切面机定位挡板至{lengthCm}厘米处
+                      按{lengthCm}厘米的标准长度进行裁切
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">3</span>
-                      将面条整理整齐，匀速送入切面机
+                      切除的头尾碎面可收集另行处理
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs flex-shrink-0 mt-0.5">4</span>
-                      检查切段长度是否均匀，及时调整刀具
+                      切好的挂面整齐码放，准备进入计量包装
                     </li>
                   </ul>
                 </div>
 
                 <div className="flex justify-end gap-3 pt-4 border-t border-stone-100">
-                  <Button variant="outline">重新计量</Button>
+                  <Button variant="outline" onClick={handleSave}>
+                    保存进度
+                  </Button>
                   <Button
                     onClick={handleComplete}
                     disabled={totalPieces === 0}
                   >
                     <CheckCircle2 className="w-4 h-4 mr-2" />
                     完成切面，进入包装
+                    <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
                 </div>
               </div>

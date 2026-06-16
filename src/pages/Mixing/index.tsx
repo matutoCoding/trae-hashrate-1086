@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '@/store/useAppStore';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -12,10 +13,12 @@ import {
   User,
   ChefHat,
   Calculator,
+  ArrowRight,
 } from 'lucide-react';
 
 export default function Mixing() {
-  const { batches, recipes, addBatch } = useAppStore();
+  const navigate = useNavigate();
+  const { batches, recipes, addBatch, updateBatchStatus } = useAppStore();
   const [selectedRecipe, setSelectedRecipe] = useState(recipes[0]);
   const [flourAmount, setFlourAmount] = useState(50);
   const [showForm, setShowForm] = useState(false);
@@ -28,7 +31,9 @@ export default function Mixing() {
 
   const handleCreateBatch = () => {
     const now = new Date();
-    const batchNo = `GM${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${String(batches.length + 1).padStart(3, '0')}`;
+    const dateStr = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    const todayCount = batches.filter((b) => b.createdAt.startsWith(dateStr.replace(/(\d{4})(\d{2})(\d{2})/, '$1/$2/$3'))).length;
+    const batchNo = `GM${dateStr}${String(batches.length + 1).padStart(3, '0')}`;
 
     const newBatch = {
       batchNo,
@@ -40,10 +45,18 @@ export default function Mixing() {
       flourAmount,
       saltAmount: parseFloat(saltAmount),
       waterAmount: parseFloat(waterAmount),
+      kneadingMinutes: selectedRecipe.kneadingMinutes,
+      restingMinutes: selectedRecipe.restingMinutes,
+      flourType: selectedRecipe.flourType,
     };
 
-    addBatch(newBatch);
+    addBatch(newBatch as any);
     setShowForm(false);
+  };
+
+  const handleGoToKneading = (batchNo: string) => {
+    updateBatchStatus(batchNo, 'kneading');
+    navigate('/kneading');
   };
 
   return (
@@ -193,47 +206,54 @@ export default function Mixing() {
               <div className="py-12 text-center text-stone-400">
                 <Wheat className="w-12 h-12 mx-auto mb-3 opacity-50" />
                 <p>暂无正在配料的批次</p>
+                <p className="text-sm mt-1">点击上方"新建配料"开始</p>
               </div>
             ) : (
               <div className="divide-y divide-stone-100">
                 {mixingBatches.map((batch) => (
-                  <div key={batch.batchNo} className="p-4 hover:bg-stone-50 transition-colors">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <p className="font-medium text-stone-800">{batch.batchNo}</p>
-                        <p className="text-sm text-stone-500">{batch.recipeName}</p>
-                      </div>
-                      <StatusBadge status={batch.status} />
+                <div key={batch.batchNo} className="p-4 hover:bg-stone-50 transition-colors">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-medium text-stone-800">{batch.batchNo}</p>
+                      <p className="text-sm text-stone-500">{batch.recipeName}</p>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                      <div className="bg-stone-50 rounded-lg py-2">
-                        <p className="text-lg font-bold text-amber-600">{batch.flourAmount}</p>
-                        <p className="text-xs text-stone-500">面粉 (kg)</p>
-                      </div>
-                      <div className="bg-stone-50 rounded-lg py-2">
-                        <p className="text-lg font-bold text-stone-600">{batch.saltAmount}</p>
-                        <p className="text-xs text-stone-500">盐 (kg)</p>
-                      </div>
-                      <div className="bg-stone-50 rounded-lg py-2">
-                        <p className="text-lg font-bold text-blue-600">{batch.waterAmount}</p>
-                        <p className="text-xs text-stone-500">水 (kg)</p>
-                      </div>
+                    <StatusBadge status={batch.status} />
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-stone-50 rounded-lg py-2">
+                      <p className="text-lg font-bold text-amber-600">{batch.flourAmount}</p>
+                      <p className="text-xs text-stone-500">面粉 (kg)</p>
                     </div>
-                    <div className="mt-3 flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-4 text-stone-500">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-4 h-4" />
-                          {batch.createdAt}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <User className="w-4 h-4" />
-                          {batch.operator}
-                        </span>
-                      </div>
-                      <Button size="sm" variant="outline">进入和面</Button>
+                    <div className="bg-stone-50 rounded-lg py-2">
+                      <p className="text-lg font-bold text-stone-600">{batch.saltAmount}</p>
+                      <p className="text-xs text-stone-500">盐 (kg)</p>
+                    </div>
+                    <div className="bg-stone-50 rounded-lg py-2">
+                      <p className="text-lg font-bold text-blue-600">{batch.waterAmount}</p>
+                      <p className="text-xs text-stone-500">水 (kg)</p>
                     </div>
                   </div>
-                ))}
+                  <div className="mt-3 flex items-center justify-between text-sm">
+                    <div className="flex items-center gap-4 text-stone-500">
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-4 h-4" />
+                        {batch.createdAt}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <User className="w-4 h-4" />
+                        {batch.operator}
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => handleGoToKneading(batch.batchNo)}
+                    >
+                      进入和面
+                      <ArrowRight className="w-4 h-4 ml-1" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
               </div>
             )}
           </Card.Content>

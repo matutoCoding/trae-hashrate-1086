@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '@/store/useAppStore';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -16,9 +17,11 @@ import {
   CircleDot,
   Layers,
   Gauge,
+  ArrowRight,
 } from 'lucide-react';
 
 export default function Drying() {
+  const navigate = useNavigate();
   const { batches, updateBatch, updateBatchStatus } = useAppStore();
   const [selectedBatch, setSelectedBatch] = useState<string | null>(null);
   const [environment, setEnvironment] = useState<'indoor' | 'outdoor'>('indoor');
@@ -29,10 +32,22 @@ export default function Drying() {
   const dryingBatches = batches.filter((b) => b.status === 'drying');
   const selected = batches.find((b) => b.batchNo === selectedBatch);
 
+  useEffect(() => {
+    if (selected) {
+      setEnvironment(selected.environment || 'indoor');
+      setTemperature(selected.dryingTemp || 28);
+      setHumidity(selected.dryingHumidity || 55);
+      setDryingProgress(selected.dryingProgress || 60);
+    }
+  }, [selectedBatch, selected]);
+
   const handleSelectBatch = (batchNo: string) => {
     setSelectedBatch(batchNo);
-    setDryingProgress(60);
   };
+
+  const estimatedPieces = selected
+    ? (selected.rackCount || 6) * (selected.sticksPerRack || 12) * 2
+    : 0;
 
   const handleCheckHollow = (isHollow: boolean) => {
     if (selectedBatch) {
@@ -46,10 +61,11 @@ export default function Drying() {
         environment,
         dryingTemp: temperature,
         dryingHumidity: humidity,
+        dryingProgress: 100,
         isHollow: selected?.isHollow,
       });
       updateBatchStatus(selectedBatch, 'cutting');
-      setSelectedBatch(null);
+      navigate('/cutting');
     }
   };
 
@@ -146,16 +162,20 @@ export default function Drying() {
                     <StatusBadge status={batch.status} />
                   </div>
                   <div className="mt-2">
-                    <ProgressBar value={dryingProgress} color="blue" height="sm" />
+                    <ProgressBar value={batch.dryingProgress || 60} color="blue" height="sm" />
                   </div>
-                  <div className="mt-2 flex items-center gap-3 text-xs text-stone-500">
+                  <div className="mt-2 flex flex-wrap gap-2 text-xs text-stone-500">
                     <span className="flex items-center gap-1">
                       <Thermometer className="w-3 h-3" />
-                      {batch.dryingTemp}°C
+                      {batch.dryingTemp || 28}°C
                     </span>
                     <span className="flex items-center gap-1">
                       <Droplets className="w-3 h-3" />
-                      {batch.dryingHumidity}%
+                      {batch.dryingHumidity || 55}%
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Layers className="w-3 h-3" />
+                      {batch.rackCount || 6}架
                     </span>
                     {batch.environment === 'indoor' ? (
                       <span className="flex items-center gap-1">
@@ -188,6 +208,32 @@ export default function Drying() {
           <Card.Content>
             {selected ? (
               <div className="space-y-6">
+                <div className="bg-sky-50 rounded-xl p-4 border border-sky-100">
+                  <div className="grid grid-cols-3 gap-4 text-center">
+                    <div>
+                      <p className="text-xs text-stone-500 mb-1">面架数量</p>
+                      <p className="text-2xl font-bold text-stone-800">
+                        {selected.rackCount || 6}
+                      </p>
+                      <p className="text-xs text-stone-400">架</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-stone-500 mb-1">每架竹筷</p>
+                      <p className="text-2xl font-bold text-stone-800">
+                        {selected.sticksPerRack || 12}
+                      </p>
+                      <p className="text-xs text-stone-400">对</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-stone-500 mb-1">预计产量</p>
+                      <p className="text-2xl font-bold text-sky-600">
+                        {estimatedPieces}
+                      </p>
+                      <p className="text-xs text-stone-400">根</p>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="flex gap-4">
                   <button
                     onClick={() => setEnvironment('indoor')}
@@ -314,13 +360,28 @@ export default function Drying() {
                 </div>
 
                 <div className="flex justify-end gap-3 pt-4 border-t border-stone-100">
-                  <Button variant="outline">记录环境数据</Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      if (selectedBatch) {
+                        updateBatch(selectedBatch, {
+                          environment,
+                          dryingTemp: temperature,
+                          dryingHumidity: humidity,
+                          dryingProgress,
+                        });
+                      }
+                    }}
+                  >
+                    保存进度
+                  </Button>
                   <Button
                     onClick={handleComplete}
                     disabled={dryingProgress < 100}
                   >
                     <CheckCircle2 className="w-4 h-4 mr-2" />
                     完成晾晒，下架切面
+                    <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
                 </div>
               </div>
